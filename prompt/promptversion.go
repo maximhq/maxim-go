@@ -1,16 +1,23 @@
 package prompt
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"sync"
 
 	"github.com/maximhq/maxim-go/apis"
 )
 
+// promptVersionCacheKey identifies a cached prompt version. The fields are
+// compared directly, so the API key never needs to be hashed.
+type promptVersionCacheKey struct {
+	baseUrl   string
+	apiKey    string
+	versionId string
+	promptId  string
+}
+
 var (
-	promptVersionCache sync.Map = sync.Map{} // key: sha256 of "baseUrl:apiKey:versionId:promptId", value: *apis.PromptVersion
+	promptVersionCache sync.Map = sync.Map{} // key: promptVersionCacheKey, value: *apis.PromptVersion
 )
 
 // GetPromptVersion fetches a specific version of a prompt with caching.
@@ -25,10 +32,12 @@ var (
 //   - *apis.PromptVersion: The prompt version if successful, or nil with an error.
 //   - error: An error if the request fails.
 func GetPromptVersion(baseUrl, apiKey, versionId, promptId string) (*apis.PromptVersion, error) {
-	// Create cache key from both IDs
-	hashInput := fmt.Sprintf("%q|%q|%q|%q", baseUrl, apiKey, versionId, promptId)
-	hash := sha256.Sum256([]byte(hashInput))
-	cacheKey := hex.EncodeToString(hash[:])
+	cacheKey := promptVersionCacheKey{
+		baseUrl:   baseUrl,
+		apiKey:    apiKey,
+		versionId: versionId,
+		promptId:  promptId,
+	}
 
 	// Check cache first
 	if cached, ok := promptVersionCache.Load(cacheKey); ok {
